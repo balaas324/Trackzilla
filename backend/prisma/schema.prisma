@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String        @map("password_hash")
+  name         String
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  
+  profile      UserProfile?
+  workouts     Workout[]
+  foodLogs     FoodLog[]
+  measurements BodyMeasurement[]
+  customFoods  Food[]
+  templates    WorkoutTemplate[]
+
+  @@map("users")
+}
+
+model UserProfile {
+  id               String   @id @default(uuid())
+  userId           String   @unique @map("user_id")
+  weightUnit       String   @default("kg") @map("weight_unit")
+  height           Int?
+  currentWeight    Decimal? @map("current_weight") @db.Decimal(5, 2)
+  targetWeight     Decimal? @map("target_weight") @db.Decimal(5, 2)
+  dailyCalorieGoal Int?     @map("daily_calorie_goal")
+  dailyProteinGoal Int?     @map("daily_protein_goal")
+  dailyCarbsGoal   Int?     @map("daily_carbs_goal")
+  dailyFatGoal     Int?     @map("daily_fat_goal")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model Exercise {
+  id          String   @id @default(uuid())
+  name        String
+  category    String
+  equipment   String
+  description String?  @db.Text
+  videoUrl    String?  @map("video_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  workoutSets         WorkoutSet[]
+  templateExercises   WorkoutTemplateExercise[]
+
+  @@map("exercises")
+}
+
+model Workout {
+  id              String   @id @default(uuid())
+  userId          String   @map("user_id")
+  date            DateTime @db.Date
+  name            String
+  notes           String?  @db.Text
+  durationMinutes Int?     @map("duration_minutes")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sets WorkoutSet[]
+
+  @@map("workouts")
+}
+
+model WorkoutSet {
+  id         String   @id @default(uuid())
+  workoutId  String   @map("workout_id")
+  exerciseId String   @map("exercise_id")
+  setNumber  Int      @map("set_number")
+  reps       Int
+  weight     Decimal  @db.Decimal(6, 2)
+  rpe        Int?
+  notes      String?  @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+  
+  workout  Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id])
+
+  @@map("workout_sets")
+}
+
+model Food {
+  id           String   @id @default(uuid())
+  userId       String?  @map("user_id")
+  name         String
+  servingSize  Decimal  @map("serving_size") @db.Decimal(8, 2)
+  servingUnit  String   @map("serving_unit")
+  calories     Int
+  protein      Decimal  @db.Decimal(6, 2)
+  carbs        Decimal  @db.Decimal(6, 2)
+  fat          Decimal  @db.Decimal(6, 2)
+  isCustom     Boolean  @default(true) @map("is_custom")
+  createdAt    DateTime @default(now()) @map("created_at")
+  
+  user     User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foodLogs FoodLog[]
+
+  @@map("foods")
+}
+
+model FoodLog {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  foodId    String   @map("food_id")
+  date      DateTime @db.Date
+  mealType  String   @map("meal_type")
+  servings  Decimal  @db.Decimal(5, 2)
+  notes     String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food Food @relation(fields: [foodId], references: [id])
+
+  @@map("food_logs")
+}
+
+model BodyMeasurement {
+  id                String   @id @default(uuid())
+  userId            String   @map("user_id")
+  date              DateTime @db.Date
+  weight            Decimal  @db.Decimal(5, 2)
+  bodyFatPercentage Decimal? @map("body_fat_percentage") @db.Decimal(4, 2)
+  chest             Decimal? @db.Decimal(5, 2)
+  waist             Decimal? @db.Decimal(5, 2)
+  hips              Decimal? @db.Decimal(5, 2)
+  arms              Decimal? @db.Decimal(5, 2)
+  thighs            Decimal? @db.Decimal(5, 2)
+  notes             String?  @db.Text
+  createdAt         DateTime @default(now()) @map("created_at")
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("body_measurements")
+}
+
+model WorkoutTemplate {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  name        String
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  user      User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercises WorkoutTemplateExercise[]
+
+  @@map("workout_templates")
+}
+
+model WorkoutTemplateExercise {
+  id         String @id @default(uuid())
+  templateId String @map("template_id")
+  exerciseId String @map("exercise_id")
+  order      Int
+  targetSets Int    @map("target_sets")
+  targetReps String @map("target_reps")
+  notes      String? @db.Text
+  
+  template WorkoutTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  exercise Exercise        @relation(fields: [exerciseId], references: [id])
+
+  @@map("workout_template_exercises")
+}
